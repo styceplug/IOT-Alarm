@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "396540816089",
+    "project_id": "alarm-system-21f69",
+    "storage_bucket": "alarm-system-21f69.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:396540816089:android:4e5566f4085ca3cec8ecc8",
+        "android_client_info": {
+          "package_name": "com.project.alarm.alarm"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyApJlKkG9zr8NSOWuwvueyzT1fuFtVHaSo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
