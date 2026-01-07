@@ -5,7 +5,7 @@ class AlarmModel {
   final String name;
   final bool status;
   final String? imageUrl; // Added based on your JSON
-  final List<DeviceToken> deviceTokens;
+  final List<DeviceTokenModel> deviceTokens;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -26,7 +26,7 @@ class AlarmModel {
       status: json['status'] ?? false,
       imageUrl: json['image'], // Parsing the new image field
       deviceTokens: (json['deviceTokens'] as List?)
-          ?.map((e) => DeviceToken.fromJson(e))
+          ?.map((e) => DeviceTokenModel.fromJson(e))
           .toList() ??
           [],
       createdAt: DateTime.tryParse(json['createdAt'] ?? '') ?? DateTime.now(),
@@ -35,22 +35,37 @@ class AlarmModel {
   }
 }
 
-class DeviceToken {
+class DeviceTokenModel {
   final String token;
   final String platform;
-  final DateTime createdAt;
 
-  DeviceToken({
-    required this.token,
-    required this.platform,
-    required this.createdAt,
-  });
+  DeviceTokenModel({required this.token, required this.platform});
 
-  factory DeviceToken.fromJson(Map<String, dynamic> json) {
-    return DeviceToken(
-      token: json['token'] ?? '',
-      platform: json['platform'] ?? '',
-      createdAt: DateTime.tryParse(json['createdAt'] ?? '') ?? DateTime.now(),
+  Map<String, dynamic> toJson() {
+    return {
+      'token': token,
+      'platform': platform,
+    };
+  }
+
+  factory DeviceTokenModel.fromJson(Map<String, dynamic> json) {
+    return DeviceTokenModel(
+      token: json['token'],
+      platform: json['platform'],
+    );
+  }
+}
+
+class DeviceTokenResponse {
+  final String code;
+  final String message;
+
+  DeviceTokenResponse({required this.code, required this.message});
+
+  factory DeviceTokenResponse.fromJson(Map<String, dynamic> json) {
+    return DeviceTokenResponse(
+      code: json['code'],
+      message: json['message'],
     );
   }
 }
@@ -92,7 +107,7 @@ class AlertHistoryModel {
       title: json['title'] ?? 'Security Alert',
       body: json['body'] ?? 'Intruder detected',
       imageUrl: json['imageUrl'],
-      timestamp: DateTime.parse(json['timestamp']),
+      timestamp: DateTime.tryParse(json['timestamp'] ?? '') ?? DateTime.now(),
       wasAcknowledged: json['wasAcknowledged'] ?? false,
       additionalData: json['additionalData'],
     );

@@ -28,18 +28,12 @@ Future<void> init() async {
   // repos
   Get.lazyPut(() => AppRepo(apiClient: Get.find(), sharedPreferences: Get.find()));
   Get.lazyPut(() => AlarmRepo(apiClient: Get.find()));
-  // Get.lazyPut(() => AuthRepo(apiClient: Get.find(), sharedPreferences: Get.find()),
-
-
-
-
 
   //controllers
 
   Get.lazyPut(() => AppController(appRepo: Get.find()));
-  Get.lazyPut(() => AlarmController(alarmRepo: Get.find()));
-  // Get.lazyPut(() => GlobalLoaderController());
-  // Get.lazyPut(() => AuthController(authRepo: Get.find()));
+  Get.lazyPut(() => AlarmController(alarmRepo: Get.find(), prefs: Get.find()));
+
 
 
 }

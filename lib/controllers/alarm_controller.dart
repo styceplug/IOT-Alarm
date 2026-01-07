@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:alarm/data/repo/alarm_repo.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_vibrate/flutter_vibrate.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,45 +18,35 @@ import '../models/app_models.dart';
 import '../routes/routes.dart';
 import '../utils/app_constants.dart';
 
-import 'dart:convert';
-import 'package:get/get.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:audioplayers/audioplayers.dart';
-import 'package:torch_light/torch_light.dart';
+
 
 
 class AlarmController extends GetxController {
-  // Dependencies
-  final AlarmRepo alarmRepo; // Assuming you have this defined elsewhere
-  final SharedPreferences sharedPreferences = Get.find<SharedPreferences>();
+  final AlarmRepo alarmRepo;
+  final SharedPreferences prefs;
   final AudioPlayer _audioPlayer = AudioPlayer();
 
-  AlarmController({required this.alarmRepo});
+  AlarmController({
+    required this.alarmRepo,
+    required this.prefs,
+  });
 
-  // State
-  var flash = false;
-  var vibrate = false;
-  var alarm = false;
-  var isLoading = false.obs;
+  // Reactive state
+  RxBool flash = false.obs;
+  RxBool vibrate = false.obs;
+  RxBool alarm = false.obs;
+  final isLoading = false.obs;
 
-  // Data
-  var alarmData = Rxn<AlarmModel>();
-  var alertHistory = <AlertHistoryModel>[].obs;
-
-  static const String _alertHistoryKey = 'alert_history';
+  final alarmData = Rxn<AlarmModel>();
+  final alertHistory = <AlertHistoryModel>[].obs;
+  RxBool deviceTokenAdded = false.obs;
+  static const _historyKey = 'alert_history';
 
   @override
-  void onInit() {
-    super.onInit();
-    _loadAlertSettings();
-    _loadAlertHistory();
-
-    // Initialize Notification Service
-    NotificationService.initialize();
-
-    // Get initial data
-    saveDeviceToken(AppConstants.ALARM_ID);
-    fetchAlarm();
+  void onReady() {
+    super.onReady();
+    _loadSettings();
+    _loadHistory();
   }
 
   @override
@@ -64,175 +55,134 @@ class AlarmController extends GetxController {
     super.onClose();
   }
 
-  // ==========================
-  // API & DATA HANDLING
-  // ==========================
 
-  Future<void> fetchAlarm() async {
-    isLoading.value = true;
+
+  Future<void> saveDeviceToken(String fcmToken) async {
+    final platform = Platform.isAndroid ? 'android' : 'ios';
+    final tokenModel = DeviceTokenModel(token: fcmToken, platform: platform);
+
     try {
-      final response = await alarmRepo.getAlarmById(AppConstants.ALARM_ID);
-
-      if (response.statusCode == 200 && response.body['code'] == '00') {
-        final data = response.body['data'];
-        // This will now parse the 'image' field thanks to updated Model
-        alarmData.value = AlarmModel.fromJson(data);
-        print('✅ Alarm Fetched. Image: ${alarmData.value?.imageUrl}');
-      }
+      final res = await alarmRepo.addDeviceToken(tokenModel);
+      print('✅ Device token added: ${res.code} | ${res.message}');
+      deviceTokenAdded.value = res.code == '00';
     } catch (e) {
-      print('❌ Error fetching alarm: $e');
-    } finally {
-      isLoading.value = false;
+      print('❌ Error adding device token: $e');
     }
   }
 
-  Future<void> saveDeviceToken(String alarmId) async {
+
+  void updateAlertSettings({
+    required bool flash,
+    required bool vibrate,
+    required bool alarm,
+  }) {
+    this.flash.value = flash;
+    this.vibrate.value = vibrate;
+    this.alarm.value = alarm;
+  }
+
+
+
+  void _loadHistory() {
+    final raw = prefs.getString(_historyKey);
+    if (raw == null) return;
+
     try {
-      String? token = await FirebaseMessaging.instance.getToken();
-      const String platform = 'android';
-
-      if (token != null && token.isNotEmpty) {
-        // The documentation showed: { "token": "...", "platform": "..." }
-        final Map<String, dynamic> body = {
-          "token": token,
-          "platform": platform,
-        };
-
-        final String endpoint = '/v1/alarm/$alarmId/device-token';
-
-        print('🚀 Body being sent: ${jsonEncode(body)}');
-        print('🚀 Attempting PUT: $endpoint');
-
-        final response = await alarmRepo.putDeviceToken(endpoint, body);
-
-        if (response.statusCode == 200) {
-          print('✅ Device token registered successfully');
-        } else if (response.statusCode == 409) {
-          print('ℹ️ Token already registered.');
-        } else if (response.statusCode == 400) {
-          print('❌ 400 Error: Server rejected the format. Body was: ${response.body}');
-        } else {
-          print('❌ Error ${response.statusCode}: ${response.body}');
-        }
-      }
-    } catch (e) {
-      print('❌ Exception in saveDeviceToken: $e');
-    }
+      final List list = jsonDecode(raw);
+      alertHistory.assignAll(
+        list.map((e) => AlertHistoryModel.fromJson(e)).toList()
+          ..sort((a, b) => b.timestamp.compareTo(a.timestamp)),
+      );
+    } catch (_) {}
   }
 
-  // ==========================
-  // HISTORY MANAGEMENT
-  // ==========================
-
-  void _loadAlertHistory() {
-    final historyJson = sharedPreferences.getString(_alertHistoryKey);
-    if (historyJson != null) {
-      try {
-        final List<dynamic> decoded = jsonDecode(historyJson);
-        alertHistory.value = decoded
-            .map((item) => AlertHistoryModel.fromJson(item))
-            .toList();
-        alertHistory.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-      } catch (e) {
-        print('Error parsing history: $e');
-      }
-    }
-  }
-
-  Future<void> addAlertToHistory({
+  Future<void> addAlert({
     required String title,
     required String body,
     String? imageUrl,
-    Map<String, dynamic>? additionalData,
+    Map<String, dynamic>? data,
   }) async {
-    if (alertHistory.isNotEmpty) {
-      final lastAlert = alertHistory.first;
-      final difference = DateTime.now().difference(lastAlert.timestamp).inSeconds;
-      if (difference < 2 && lastAlert.title == title) {
-        print("🚫 Duplicate alert ignored");
-        return;
-      }
-    }
 
-    final newAlert = AlertHistoryModel(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      title: title,
-      body: body,
-      imageUrl: imageUrl,
-      timestamp: DateTime.now(),
-      additionalData: additionalData,
+    if (alertHistory.isNotEmpty &&
+        DateTime.now()
+            .difference(alertHistory.first.timestamp)
+            .inSeconds <
+            2) return;
+
+    alertHistory.insert(
+      0,
+      AlertHistoryModel(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        title: title,
+        body: body,
+        imageUrl: imageUrl,
+        timestamp: DateTime.now(),
+        additionalData: data,
+      ),
     );
 
-    // Keep max 50 items
     if (alertHistory.length > 50) {
-      alertHistory.value = alertHistory.sublist(0, 50);
+      alertHistory.removeLast();
     }
 
-    await _saveHistoryToPrefs();
+    await _persistHistory();
   }
 
-  Future<void> _saveHistoryToPrefs() async {
-    final encoded = jsonEncode(alertHistory.map((e) => e.toJson()).toList());
-    await sharedPreferences.setString(_alertHistoryKey, encoded);
+  Future<void> _persistHistory() async {
+    await prefs.setString(
+      _historyKey,
+      jsonEncode(alertHistory.map((e) => e.toJson()).toList()),
+    );
   }
 
   Future<void> clearHistory() async {
     alertHistory.clear();
-    await sharedPreferences.remove(_alertHistoryKey);
+    await prefs.remove(_historyKey);
   }
 
-  // ==========================
-  // HARDWARE TRIGGERS
-  // ==========================
+  /* ================= SETTINGS ================= */
 
-  Future<void> handleIncomingAlert() async {
-    // Only trigger if settings are enabled
-    if (flash) _triggerFlash();
-    if (vibrate) _triggerVibration();
-    if (alarm) _playAlarmSound();
+  void _loadSettings() {
+    flash.value = prefs.getBool('flash_enabled') ?? true;
+    vibrate.value = prefs.getBool('vibrate_enabled') ?? true;
+    alarm.value = prefs.getBool('alarm_enabled') ?? true;
   }
 
-  void _loadAlertSettings() {
-    flash = sharedPreferences.getBool('flash_enabled') ?? true;
-    vibrate = sharedPreferences.getBool('vibrate_enabled') ?? true;
-    alarm = sharedPreferences.getBool('alarm_enabled') ?? true;
+  Future<void> saveSettings() async {
+    await prefs.setBool('flash_enabled', flash.value);
+    await prefs.setBool('vibrate_enabled', vibrate.value);
+    await prefs.setBool('alarm_enabled', alarm.value);
   }
 
-  Future<void> saveAlertSettings({required bool f, required bool v, required bool a}) async {
-    flash = f; vibrate = v; alarm = a;
-    await sharedPreferences.setBool('flash_enabled', f);
-    await sharedPreferences.setBool('vibrate_enabled', v);
-    await sharedPreferences.setBool('alarm_enabled', a);
-    update();
+  /* ================= HARDWARE ================= */
+
+  Future<void> triggerAlert() async {
+    if (flash.value) _flash();
+    if (vibrate.value) _vibrate();
+    if (alarm.value) _playSound();
   }
 
-  Future<void> _triggerFlash() async {
-    try {
-      for (int i = 0; i < 3; i++) {
-        await TorchLight.enableTorch();
-        await Future.delayed(const Duration(milliseconds: 300));
-        await TorchLight.disableTorch();
-        await Future.delayed(const Duration(milliseconds: 200));
-      }
-    } catch (e) { print('Flash Error: $e'); }
-  }
+  Future<void> _flash() async {
+    if (!await TorchLight.isTorchAvailable()) return;
 
-  Future<void> _triggerVibration() async {
-    if (await Vibration.hasVibrator() ?? false) {
-      Vibration.vibrate(pattern: [0, 500, 200, 500]);
+    for (int i = 0; i < 3; i++) {
+      await TorchLight.enableTorch();
+      await Future.delayed(const Duration(milliseconds: 250));
+      await TorchLight.disableTorch();
+      await Future.delayed(const Duration(milliseconds: 200));
     }
   }
 
-  Future<void> _playAlarmSound() async {
-    try {
-      await _audioPlayer.setReleaseMode(ReleaseMode.loop);
-      await _audioPlayer.play(AssetSource('sounds/alarm.mp3'));
-    } catch (e) { print('Audio Error: $e'); }
+  void _vibrate() {
+    Vibration.vibrate(pattern: [0, 500, 200, 500]);
   }
 
-  Future<void> stopAlarmSound() async {
-    await _audioPlayer.stop();
+  Future<void> _playSound() async {
+    await _audioPlayer.setReleaseMode(ReleaseMode.loop);
+    await _audioPlayer.play(AssetSource('sounds/alarm.mp3'));
   }
+
+  Future<void> stopSound() => _audioPlayer.stop();
 }
 
 

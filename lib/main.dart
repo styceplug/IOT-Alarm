@@ -5,22 +5,29 @@ import 'package:alarm/utils/app_constants.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-
 import 'firebase_options.dart';
 import 'helpers/dependencies.dart' as dep;
 import 'helpers/push_notification.dart';
 
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  FirebaseMessaging.onBackgroundMessage(
-    NotificationService.firebaseMessagingBackgroundHandler,
-  );
   await dep.init();
-  await NotificationService.initialize();
-  HardwareKeyboard.instance.clearState();
+
+  AlarmController alarmController = Get.find<AlarmController>();
+  NotificationService notificationService = NotificationService();
+
+  final fcmToken = await FirebaseMessaging.instance.getToken();
+  print('FCM Token: $fcmToken');
+  if (fcmToken != null) {
+    await alarmController.saveDeviceToken(fcmToken);
+  }
+
+  await notificationService.initialize();
+
+
   runApp(const MyApp());
 }
 

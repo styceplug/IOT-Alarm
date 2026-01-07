@@ -24,9 +24,14 @@ class AppController extends GetxController {
     super.onInit();
   }
 
+  @override
+  void onClose() {
+    pageController.dispose();
+    super.onClose();
+  }
+
   void initializeApp() async {
-    alarmController.saveDeviceToken(AppConstants.ALARM_ID);
-    await Future.wait([alarmController.fetchAlarm()]);
+
   }
 
   void changeCurrentAppPage(int page, {bool movePage = true}) {

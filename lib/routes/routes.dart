@@ -51,7 +51,7 @@ class AppRoutes {
     GetPage(
       name: alarmScreen,
       page: () {
-        return const AlarmScreen();
+        return  AlarmScreen();
       },
       transition: Transition.fadeIn,
     ),

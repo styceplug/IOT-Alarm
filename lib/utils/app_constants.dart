@@ -23,10 +23,9 @@ class AppConstants {
 
   //alarm endpoints
   static const String GET_ALARM = '/v1/alarm';
-  static const String GET_ALARM_BY_ID = '/v1/alarm/{alarmId}';
-  static const String DELETE_ALARM = '/v1/alarm/{alarmId}';
-  static const String TOGGLE_ALARM_STATUS = '/v1/alarm/{alarmId}/toggle';
-  static const String ADD_DEVICE_TOKEN = '/v1/alarm/{alarmId}/device-token';
+  static const String GET_ALARM_BY_ID = '/v1/alarm/$ALARM_ID';
+  static const String TOGGLE_ALARM_STATUS = '/v1/alarm/$ALARM_ID/toggle';
+  static  String ADD_DEVICE_TOKEN = '/v1/alarm/$ALARM_ID/device-token';
 
 
 

@@ -19,7 +19,9 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   void initState() {
-    initializeApp();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      initializeApp();
+    });
     Future.delayed(const Duration(seconds: 3), () {
       Get.toNamed(AppRoutes.onboardingScreen);
     });
