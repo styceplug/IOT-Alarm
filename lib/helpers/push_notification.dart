@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:alarm/routes/routes.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,24 +13,14 @@ import 'package:timezone/data/latest.dart' as tzData;
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
-import 'dart:ui';
 
-import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:timezone/data/latest.dart' as tzData;
 
-import 'dart:io';
-import 'dart:ui';
-import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:timezone/data/latest.dart' as tzData;
-
-/// ⚠️ Background Handler: Must be outside the class and marked @pragma
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   print("🌙 Background Message: ${message.messageId}");
+  WidgetsFlutterBinding.ensureInitialized();
+  NotificationService().showRemoteNotification(message);
+  await NotificationService().initialize();
 
 }
 
@@ -222,7 +213,7 @@ class NotificationService {
       styleInformation: bigPictureStyleInformation,
       // Sound for Foreground
       sound: isAlarm ? const RawResourceAndroidNotificationSound('alarm_sound') : null,
-      playSound: true,
+      playSound: false,
     );
 
     const iosDetails = DarwinNotificationDetails(
@@ -238,7 +229,7 @@ class NotificationService {
       notification.title,
       notification.body,
       details,
-      payload: data.toString(),
+      payload: jsonEncode(data),
     );
   }
 

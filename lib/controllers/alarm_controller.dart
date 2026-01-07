@@ -40,13 +40,13 @@ class AlarmController extends GetxController {
   final alarmData = Rxn<AlarmModel>();
   final alertHistory = <AlertHistoryModel>[].obs;
   RxBool deviceTokenAdded = false.obs;
-  static const _historyKey = 'alert_history';
+  static const historyKey = 'alarm_history';
 
   @override
-  void onReady() {
-    super.onReady();
+  void onInit() {
+    // TODO: implement onInit
+    super.onInit();
     _loadSettings();
-    _loadHistory();
   }
 
   @override
@@ -78,67 +78,15 @@ class AlarmController extends GetxController {
   }) {
     this.flash.value = flash;
     this.vibrate.value = vibrate;
+    if(this.alarm.value && !alarm){
+      stopSound();
+    }
     this.alarm.value = alarm;
   }
 
 
 
-  void _loadHistory() {
-    final raw = prefs.getString(_historyKey);
-    if (raw == null) return;
 
-    try {
-      final List list = jsonDecode(raw);
-      alertHistory.assignAll(
-        list.map((e) => AlertHistoryModel.fromJson(e)).toList()
-          ..sort((a, b) => b.timestamp.compareTo(a.timestamp)),
-      );
-    } catch (_) {}
-  }
-
-  Future<void> addAlert({
-    required String title,
-    required String body,
-    String? imageUrl,
-    Map<String, dynamic>? data,
-  }) async {
-
-    if (alertHistory.isNotEmpty &&
-        DateTime.now()
-            .difference(alertHistory.first.timestamp)
-            .inSeconds <
-            2) return;
-
-    alertHistory.insert(
-      0,
-      AlertHistoryModel(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        title: title,
-        body: body,
-        imageUrl: imageUrl,
-        timestamp: DateTime.now(),
-        additionalData: data,
-      ),
-    );
-
-    if (alertHistory.length > 50) {
-      alertHistory.removeLast();
-    }
-
-    await _persistHistory();
-  }
-
-  Future<void> _persistHistory() async {
-    await prefs.setString(
-      _historyKey,
-      jsonEncode(alertHistory.map((e) => e.toJson()).toList()),
-    );
-  }
-
-  Future<void> clearHistory() async {
-    alertHistory.clear();
-    await prefs.remove(_historyKey);
-  }
 
   /* ================= SETTINGS ================= */
 
@@ -154,33 +102,7 @@ class AlarmController extends GetxController {
     await prefs.setBool('alarm_enabled', alarm.value);
   }
 
-  /* ================= HARDWARE ================= */
 
-  Future<void> triggerAlert() async {
-    if (flash.value) _flash();
-    if (vibrate.value) _vibrate();
-    if (alarm.value) _playSound();
-  }
-
-  Future<void> _flash() async {
-    if (!await TorchLight.isTorchAvailable()) return;
-
-    for (int i = 0; i < 3; i++) {
-      await TorchLight.enableTorch();
-      await Future.delayed(const Duration(milliseconds: 250));
-      await TorchLight.disableTorch();
-      await Future.delayed(const Duration(milliseconds: 200));
-    }
-  }
-
-  void _vibrate() {
-    Vibration.vibrate(pattern: [0, 500, 200, 500]);
-  }
-
-  Future<void> _playSound() async {
-    await _audioPlayer.setReleaseMode(ReleaseMode.loop);
-    await _audioPlayer.play(AssetSource('sounds/alarm.mp3'));
-  }
 
   Future<void> stopSound() => _audioPlayer.stop();
 }

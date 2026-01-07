@@ -1,6 +1,8 @@
+import 'package:alarm/controllers/alarm_controller.dart';
 import 'package:alarm/utils/app_constants.dart';
 import 'package:alarm/utils/colors.dart';
 import 'package:alarm/utils/dimensions.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -16,6 +18,8 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen> {
   AppController appController = Get.find<AppController>();
+  AlarmController alarmController = Get.find<AlarmController>();
+
 
   @override
   void initState() {
@@ -29,6 +33,11 @@ class _SplashScreenState extends State<SplashScreen> {
   }
   void initializeApp() async {
     appController.initializeApp();
+    final fcmToken = await FirebaseMessaging.instance.getToken();
+    print('FCM Token: $fcmToken');
+    if (fcmToken != null) {
+      await alarmController.saveDeviceToken(fcmToken);
+    }
   }
 
 
